@@ -37,11 +37,23 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = MainMenu()
         setDockIconAndMainMenuVisibility(isVisible: !isLaunchedAtLogin)
 
-        SystemExtensionManager.shared.ensureActivated { [weak self] result in
-            if case .failure(let error) = result {
+        // Create the tunnels manager immediately so the menu bar item and the
+        // tunnel list appear right away. Installing/activating the system extension
+        // only matters when a tunnel starts, so it runs in parallel instead of
+        // blocking the UI (the first install needs user approval in System Settings).
+        setupTunnelsManager(isLaunchedAtLogin: isLaunchedAtLogin)
+        activateSystemExtension()
+    }
+
+    /// Installs and activates the packet-tunnel system extension (Developer ID builds).
+    private func activateSystemExtension() {
+        SystemExtensionManager.shared.ensureActivated { result in
+            switch result {
+            case .success:
+                wg_log(.info, message: "WireGuard system extension is ready")
+            case .failure(let error):
                 wg_log(.error, message: "Unable to activate WireGuard system extension: \(error)")
             }
-            self?.setupTunnelsManager(isLaunchedAtLogin: isLaunchedAtLogin)
         }
     }
 

@@ -39,6 +39,11 @@ final class SystemExtensionManager: NSObject {
     private var pendingCompletions: [(Result<Void, Error>) -> Void] = []
     private var isRequesting = false
     private var activeRequest: OSSystemExtensionRequest?
+    private var timeoutTimer: Timer?
+
+    /// How long to wait for the system to answer an activation request.
+    /// The first install waits for the user to approve the extension in System Settings.
+    private let activationTimeout: TimeInterval = 300
 
     private override init() {
         super.init()
@@ -64,9 +69,18 @@ final class SystemExtensionManager: NSObject {
         request.delegate = self
         activeRequest = request
         OSSystemExtensionManager.shared.submitRequest(request)
+
+        timeoutTimer?.invalidate()
+        timeoutTimer = Timer.scheduledTimer(withTimeInterval: activationTimeout, repeats: false) { [weak self] _ in
+            guard let self = self, self.isRequesting else { return }
+            wg_log(.error, message: "Timed out waiting for system extension activation")
+            self.finish(.failure(ExtensionError.activationFailed("timed out waiting for user approval")))
+        }
     }
 
     private func finish(_ result: Result<Void, Error>) {
+        timeoutTimer?.invalidate()
+        timeoutTimer = nil
         let completions = pendingCompletions
         pendingCompletions.removeAll()
         isRequesting = false
