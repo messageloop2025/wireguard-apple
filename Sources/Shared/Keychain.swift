@@ -18,6 +18,20 @@ class Keychain {
         return String(data: data, encoding: String.Encoding.utf8)
     }
 
+    /// macOS 系统扩展位于 Contents/Library/SystemExtensions/*.systemextension，
+    /// App Store 版（appex）位于 Contents/PlugIns/*.appex；两者都兼容。
+    private static func networkExtensionPath() -> String? {
+        let bundlePath = Bundle.main.bundleURL
+        let candidates = [
+            bundlePath.appendingPathComponent("Contents/Library/SystemExtensions/WireGuardNetworkExtension.systemextension", isDirectory: true),
+            bundlePath.appendingPathComponent("Contents/PlugIns/WireGuardNetworkExtension.appex", isDirectory: true),
+        ]
+        for candidate in candidates where FileManager.default.fileExists(atPath: candidate.path) {
+            return candidate.path
+        }
+        return nil
+    }
+
     static func makeReference(containing value: String, called name: String, previouslyReferencedBy oldRef: Data? = nil) -> Data? {
         var ret: OSStatus
         guard var bundleIdentifier = Bundle.main.bundleIdentifier else {
@@ -43,8 +57,8 @@ class Keychain {
         items[kSecAttrSynchronizable] = false
         items[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
 
-        guard let extensionPath = Bundle.main.builtInPlugInsURL?.appendingPathComponent("WireGuardNetworkExtension.appex", isDirectory: true).path else {
-            wg_log(.error, staticMessage: "Unable to determine app extension path")
+        guard let extensionPath = Keychain.networkExtensionPath() else {
+            wg_log(.error, staticMessage: "Unable to determine network extension path")
             return nil
         }
         var extensionApp: SecTrustedApplication?

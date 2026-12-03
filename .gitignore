@@ -51,3 +51,6 @@ Sources/WireGuardApp/Config/Developer.xcconfig
 
 # Vim
 .*.sw*
+
+# 本地存放的 Developer ID provisioning profile（含团队信息，不入库）
+profiles/

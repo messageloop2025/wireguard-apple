@@ -36,7 +36,19 @@ extension FileManager {
     }
 
     static var loginHelperTimestampURL: URL? {
-        return sharedFolderURL?.appendingPathComponent("login-helper-timestamp.bin")
+        if let url = sharedFolderURL?.appendingPathComponent("login-helper-timestamp.bin") {
+            return url
+        }
+        #if os(macOS)
+        // Developer ID 分发版本：LoginItemHelper 不在沙盒内，也拿不到 App Group 容器，
+        // 因此它把时间戳写到 ~/Library/Application Support/<主 App Bundle ID>/。
+        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
+              let bundleId = Bundle.main.bundleIdentifier else { return nil }
+        return support.appendingPathComponent(bundleId, isDirectory: true)
+            .appendingPathComponent("login-helper-timestamp.bin")
+        #else
+        return nil
+        #endif
     }
 
     static func deleteFile(at url: URL) -> Bool {
