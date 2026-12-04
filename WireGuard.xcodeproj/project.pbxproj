@@ -1695,8 +1695,6 @@
 				SWIFT_VERSION = 5.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
-					"-e",
-					"_NSExtensionMain",
 				);
 			};
 			name = Debug;
@@ -1725,8 +1723,6 @@
 				SWIFT_VERSION = 5.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
-					"-e",
-					"_NSExtensionMain",
 				);
 			};
 			name = Release;
