@@ -16,7 +16,7 @@ TEAM_ID="${TEAM_ID:-ZTQX2A3VY8}"
 APP_ID="${APP_ID:-com.xinantiantu.wireguard}"
 
 PROFILE_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
-PROFILE_APP="${PROFILE_APP:-$PROFILE_DIR/ed6247ea-8724-48ee-9f2e-90cbcdb5ce16.provisionprofile}"  # WireGuard Main App Developer ID
+PROFILE_APP="${PROFILE_APP:-$PROFILE_DIR/7224ec86-711e-411a-8965-d32d96529f67.provisionprofile}"  # WireGuard Main App Developer ID
 PROFILE_NE="${PROFILE_NE:-$PROFILE_DIR/47eb8c32-9796-49ff-8a47-66d35baadce1.provisionprofile}"    # WireGuard NE Developer ID
 
 NOTARY_KEY="${NOTARY_KEY:-$HOME/DeveloperID/AuthKey_4KWRDD4932.p8}"
