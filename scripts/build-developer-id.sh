@@ -20,7 +20,7 @@ APP_ID_IOS="${APP_ID_IOS:-$APP_ID_MACOS}"
 BUILD_DIR="${BUILD_DIR:-build}"
 CONFIG=Release
 APP="$BUILD_DIR/Build/Products/$CONFIG/WireGuard.app"
-EXT="$APP/Contents/Library/SystemExtensions/WireGuardNetworkExtension.systemextension"
+EXT="$(/bin/ls -d "$APP"/Contents/Library/SystemExtensions/*.systemextension 2>/dev/null | head -1)"
 
 if ! command -v go >/dev/null 2>&1; then
   for c in "$HOME/go-toolchain/go/bin" /usr/local/go/bin /opt/homebrew/bin; do

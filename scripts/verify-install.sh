@@ -5,7 +5,7 @@
 #
 set -uo pipefail
 APP="${1:-/Applications/WireGuard.app}"
-EXT_PATH="$APP/Contents/Library/SystemExtensions/WireGuardNetworkExtension.systemextension"
+EXT_PATH="$(/bin/ls -d "$APP"/Contents/Library/SystemExtensions/*.systemextension 2>/dev/null | head -1)"
 FAIL=0
 
 echo "== 1. Bundle 结构"

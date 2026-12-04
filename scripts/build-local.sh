@@ -37,7 +37,7 @@ xcodebuild \
   build
 
 APP="$DD/Build/Products/$CONFIG/WireGuard.app"
-EXT="$APP/Contents/Library/SystemExtensions/WireGuardNetworkExtension.systemextension"
+EXT="$(/bin/ls -d "$APP"/Contents/Library/SystemExtensions/*.systemextension 2>/dev/null | head -1)"
 echo
 echo "产物：$APP"
 if [ -d "$EXT" ]; then
