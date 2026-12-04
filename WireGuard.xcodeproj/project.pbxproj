@@ -1676,7 +1676,7 @@
 				PROVISIONING_PROFILE_SPECIFIER = "WireGuard NE Developer ID";
 				CODE_SIGN_IDENTITY = "Developer ID Application";
 				ENABLE_HARDENED_RUNTIME = YES;
-				INFOPLIST_FILE = Sources/WireGuardNetworkExtension/Info.plist;
+				INFOPLIST_FILE = Sources/WireGuardNetworkExtension/Info-macOS.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -1706,7 +1706,7 @@
 				PROVISIONING_PROFILE_SPECIFIER = "WireGuard NE Developer ID";
 				CODE_SIGN_IDENTITY = "Developer ID Application";
 				ENABLE_HARDENED_RUNTIME = YES;
-				INFOPLIST_FILE = Sources/WireGuardNetworkExtension/Info.plist;
+				INFOPLIST_FILE = Sources/WireGuardNetworkExtension/Info-macOS.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

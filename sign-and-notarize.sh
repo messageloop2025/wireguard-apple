@@ -8,7 +8,18 @@ set -euo pipefail
 BUILD_DIR="${BUILD_DIR:-/tmp/wgsign/Build/Products/Release}"
 REPO="$(cd "$(dirname "$0")" && pwd)"
 APP="$BUILD_DIR/WireGuard.app"
-NE="$APP/Contents/Library/SystemExtensions/WireGuardNetworkExtension.systemextension"
+
+# 系统扩展的目录名必须与扩展自身的 Bundle ID 完全一致（<BundleID>.systemextension），
+# 否则 sysextd 报 OSSystemExtensionErrorDomain Code=4 "Extension not found in App bundle"，
+# 系统扩展装不上，导入配置时就会退化成 NEVPNError.configurationReadWriteFailed。
+SYSEXT_DIR="$APP/Contents/Library/SystemExtensions"
+SYSEXT_BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$SYSEXT_DIR"/*.systemextension/Contents/Info.plist)
+NE="$SYSEXT_DIR/$SYSEXT_BID.systemextension"
+if [ ! -d "$NE" ]; then
+  SRC=$(/bin/ls -d "$SYSEXT_DIR"/*.systemextension | head -1)
+  mv "$SRC" "$NE"
+  echo "==> system extension 目录重命名为 $SYSEXT_BID.systemextension"
+fi
 HELPER="$APP/Contents/Library/LoginItems/WireGuardLoginItemHelper.app"
 
 IDENTITY="${IDENTITY:-814EF3E9560C6992BF9DDF52C85217FD12F592E4}"   # Developer ID Application: ...(ZTQX2A3VY8)
@@ -86,9 +97,17 @@ echo "==> 打包（公证用） $ZIP"
 ditto -c -k --keepParent --sequesterRsrc "$APP" "$ZIP"
 
 echo "==> 提交公证（notarytool，等待结果）"
-xcrun notarytool submit "$ZIP" \
-  --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" \
-  --wait --timeout 30m
+notarize() { # $1=file
+  xcrun notarytool submit "$1" \
+    --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" \
+    --wait --timeout 30m && return 0
+  # 164 默认出口经 S3 Transfer Acceleration 上传常超时，回退到直连 S3 再试一次
+  echo "==> 首次提交失败，改用 --no-s3-acceleration 重试"
+  xcrun notarytool submit "$1" \
+    --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" \
+    --no-s3-acceleration --wait --timeout 30m
+}
+notarize "$ZIP"
 
 echo "==> staple"
 xcrun stapler staple "$APP"

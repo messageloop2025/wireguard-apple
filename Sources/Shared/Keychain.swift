@@ -18,16 +18,22 @@ class Keychain {
         return String(data: data, encoding: String.Encoding.utf8)
     }
 
-    /// macOS 系统扩展位于 Contents/Library/SystemExtensions/*.systemextension，
-    /// App Store 版（appex）位于 Contents/PlugIns/*.appex；两者都兼容。
+    /// 返回包内 Network Extension 的路径。
+    /// 系统扩展（Developer ID 分发）位于 Contents/Library/SystemExtensions/<BundleID>.systemextension，
+    /// 且该目录名必须与扩展自身的 Bundle ID 完全一致（sysextd 按此匹配，否则报
+    /// "Extension not found in App bundle"）；App Store 版（appex）位于 Contents/PlugIns/*.appex。
     private static func networkExtensionPath() -> String? {
         let bundlePath = Bundle.main.bundleURL
-        let candidates = [
-            bundlePath.appendingPathComponent("Contents/Library/SystemExtensions/WireGuardNetworkExtension.systemextension", isDirectory: true),
-            bundlePath.appendingPathComponent("Contents/PlugIns/WireGuardNetworkExtension.appex", isDirectory: true),
+        let candidates: [URL] = [
+            bundlePath.appendingPathComponent("Contents/Library/SystemExtensions", isDirectory: true),
+            bundlePath.appendingPathComponent("Contents/PlugIns", isDirectory: true),
         ]
-        for candidate in candidates where FileManager.default.fileExists(atPath: candidate.path) {
-            return candidate.path
+        for directory in candidates {
+            guard let entries = try? FileManager.default.contentsOfDirectory(at: directory,
+                                                                             includingPropertiesForKeys: nil) else { continue }
+            for entry in entries where entry.pathExtension == "systemextension" || entry.pathExtension == "appex" {
+                return entry.path
+            }
         }
         return nil
     }
