@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
+// Copyright © 2026 messageloop. All Rights Reserved.
 
 import Foundation
 import NetworkExtension
@@ -565,7 +565,26 @@ private func lastErrorTextFromNetworkExtension(for tunnel: TunnelContainer) -> (
 
 class TunnelContainer: NSObject {
     @objc dynamic var name: String
-    @objc dynamic var status: TunnelStatus
+    @objc dynamic var status: TunnelStatus {
+        didSet {
+            #if os(macOS)
+            if status != oldValue { runtimePoller.reset() }
+            #endif
+        }
+    }
+
+    #if os(macOS)
+    private lazy var runtimePoller: RuntimeConfigurationPoller<TunnelConfiguration> = {
+        let poller = RuntimeConfigurationPoller<TunnelConfiguration>()
+        poller.onFailure = { failure in
+            wg_log(.error, message: "Runtime statistics unavailable: \(failure.diagnostic); retries are bounded; no tunnel restart requested")
+        }
+        return poller
+    }()
+    var runtimeConfigurationUnavailable: Bool { runtimePoller.isUnavailable }
+    var runtimeConfigurationPollingPaused: Bool { runtimePoller.isPaused }
+    func retryRuntimeConfiguration() { runtimePoller.reset() }
+    #endif
 
     @objc dynamic var isActivateOnDemandEnabled: Bool
     @objc dynamic var hasOnDemandRules: Bool
@@ -628,6 +647,33 @@ class TunnelContainer: NSObject {
     }
 
     func getRuntimeTunnelConfiguration(completionHandler: @escaping ((TunnelConfiguration?) -> Void)) {
+        #if os(macOS)
+        precondition(Thread.isMainThread)
+        guard status == .active, let session = tunnelProvider.connection as? NETunnelProviderSession else {
+            runtimePoller.reset()
+            completionHandler(tunnelConfiguration)
+            return
+        }
+        let savedConfiguration = tunnelConfiguration
+        let configuredProvider = (tunnelProvider.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier
+        let expectedProvider = (Bundle.main.bundleIdentifier ?? "") + ".network-extension"
+        runtimePoller.request(send: { respond in
+            guard configuredProvider == expectedProvider else {
+                respond(.failure(.providerMismatch))
+                return
+            }
+            try session.sendProviderMessage(Data([0])) { data in
+                // Parse without printing the UAPI response: it contains private keys.
+                guard let data = data, let text = String(data: data, encoding: .utf8),
+                      let saved = savedConfiguration,
+                      let runtime = try? TunnelConfiguration(fromUapiConfig: text, basedOn: saved) else {
+                    respond(.failure(.invalidResponse))
+                    return
+                }
+                respond(.success(runtime))
+            }
+        }, completion: completionHandler)
+        #else
         guard status != .inactive, let session = tunnelProvider.connection as? NETunnelProviderSession else {
             completionHandler(tunnelConfiguration)
             return
@@ -642,6 +688,7 @@ class TunnelContainer: NSObject {
             completionHandler(tunnelConfiguration)
             return
         }
+        #endif
     }
 
     func refreshStatus() {

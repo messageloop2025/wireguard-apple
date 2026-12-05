@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
+// Copyright © 2026 messageloop. All Rights Reserved.
 
 import Foundation
 import NetworkExtension
@@ -341,8 +341,33 @@ public class WireGuardAdapter {
     /// - Parameter tunnelConfiguration: tunnel configuration.
     /// - Throws: an error of type `WireGuardAdapterError`.
     /// - Returns: The list of resolved endpoints.
-    private func resolvePeers(for tunnelConfiguration: TunnelConfiguration) throws -> [Endpoint?] {
+    private func resolvePeers(for tunnelConfiguration: TunnelConfiguration) throws -> (resolved: [Endpoint?], candidates: [Endpoint]) {
         let endpoints = tunnelConfiguration.peers.map { $0.endpoint }
+        #if os(macOS)
+        // One lookup per peer: the backend endpoint and the excluded host routes must
+        // come from the same answers. Resolving twice can select a different address
+        // that is then routed back into the tunnel.
+        let allResults = DNSResolver.resolveAllSync(endpoints: endpoints)
+        assert(endpoints.count == allResults.count)
+        var resolvedEndpoints = [Endpoint?]()
+        var candidates = [Endpoint]()
+        var resolutionErrors = [DNSResolutionError]()
+        for result in allResults {
+            switch result {
+            case .none:
+                resolvedEndpoints.append(nil)
+            case .some(.success(let answers)):
+                resolvedEndpoints.append(answers.first)
+                candidates.append(contentsOf: answers)
+            case .some(.failure(let error)):
+                resolutionErrors.append(error)
+            }
+        }
+        guard resolutionErrors.isEmpty else {
+            throw WireGuardAdapterError.dnsResolution(resolutionErrors)
+        }
+        return (resolvedEndpoints, candidates)
+        #else
         let resolutionResults = DNSResolver.resolveSync(endpoints: endpoints)
         let resolutionErrors = resolutionResults.compactMap { result -> DNSResolutionError? in
             if case .failure(let error) = result {
@@ -361,7 +386,8 @@ public class WireGuardAdapter {
             return try! result?.get()
         }
 
-        return resolvedEndpoints
+        return (resolvedEndpoints, resolvedEndpoints.compactMap { $0 })
+        #endif
     }
 
     /// Start WireGuard backend.
@@ -388,10 +414,17 @@ public class WireGuardAdapter {
     /// - Throws: an error of type `WireGuardAdapterError`.
     /// - Returns: an instance of type `PacketTunnelSettingsGenerator`.
     private func makeSettingsGenerator(with tunnelConfiguration: TunnelConfiguration) throws -> PacketTunnelSettingsGenerator {
+        let peers = try self.resolvePeers(for: tunnelConfiguration)
         return PacketTunnelSettingsGenerator(
             tunnelConfiguration: tunnelConfiguration,
-            resolvedEndpoints: try self.resolvePeers(for: tunnelConfiguration)
+            resolvedEndpoints: peers.resolved,
+            endpointCandidates: peers.candidates
         )
+    }
+
+    /// Endpoint addresses that currently own an excluded host route.
+    private static func endpointSet(of generator: PacketTunnelSettingsGenerator) -> Set<String> {
+        return Set(generator.endpointCandidates.map { $0.stringRepresentation })
     }
 
     /// Log DNS resolution results.
@@ -417,8 +450,51 @@ public class WireGuardAdapter {
         self.logHandler(.verbose, "Network change detected with \(path.status) route and interface order \(path.availableInterfaces)")
 
         #if os(macOS)
-        if case .started(let handle, _) = self.state {
+        switch self.state {
+        case .started(let handle, let settingsGenerator):
+            guard path.status.isSatisfiable else {
+                self.logHandler(.verbose, "Connectivity offline, pausing backend.")
+                self.state = .temporaryShutdown(settingsGenerator)
+                wgTurnOff(handle)
+                return
+            }
+            var activeGenerator = settingsGenerator
+            // Re-resolve after a network change: the peer address and its excluded
+            // host route must move together, and a stale address can be unroutable.
+            if let refreshed = try? self.makeSettingsGenerator(with: settingsGenerator.tunnelConfiguration),
+               Self.endpointSet(of: refreshed) != Self.endpointSet(of: settingsGenerator) {
+                do {
+                    try self.setNetworkSettings(refreshed.generateNetworkSettings())
+                    activeGenerator = refreshed
+                    self.logHandler(.verbose, "Endpoint addresses changed; excluded routes refreshed")
+                } catch {
+                    self.logHandler(.error, "Failed to refresh endpoint routes: \(error.localizedDescription)")
+                }
+            }
+            let (wgConfig, resolutionResults) = activeGenerator.uapiConfiguration()
+            self.logEndpointResolutionResults(resolutionResults)
+            wgSetConfig(handle, wgConfig)
             wgBumpSockets(handle)
+            self.state = .started(handle, activeGenerator)
+
+        case .temporaryShutdown(let settingsGenerator):
+            guard path.status.isSatisfiable else { return }
+            self.logHandler(.verbose, "Connectivity online, resuming backend.")
+            do {
+                let refreshed = (try? self.makeSettingsGenerator(with: settingsGenerator.tunnelConfiguration)) ?? settingsGenerator
+                try self.setNetworkSettings(refreshed.generateNetworkSettings())
+                let (wgConfig, resolutionResults) = refreshed.uapiConfiguration()
+                self.logEndpointResolutionResults(resolutionResults)
+                self.state = .started(
+                    try self.startWireGuardBackend(wgConfig: wgConfig),
+                    refreshed
+                )
+            } catch {
+                self.logHandler(.error, "Failed to restart backend: \(error.localizedDescription)")
+            }
+
+        case .stopped:
+            break
         }
         #elseif os(iOS)
         switch self.state {

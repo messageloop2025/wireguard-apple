@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright © 2026 WireGuard LLC. All Rights Reserved.
+// Copyright © 2026 messageloop. All Rights Reserved.
 
 import Foundation
 import NetworkExtension

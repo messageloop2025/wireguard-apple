@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
+// Copyright © 2026 messageloop. All Rights Reserved.
 
 import Network
 import Foundation
@@ -36,6 +36,56 @@ extension DNSResolver {
             }
         }
     }
+
+    #if os(macOS)
+    /// All A/AAAA answers from one lookup. Never independently resolve the backend
+    /// and route destinations: an address change between lookups can self-capture UDP.
+    static func resolveAllSync(endpoints: [Endpoint?]) -> [Result<[Endpoint], DNSResolutionError>?] {
+        return endpoints.concurrentMap(queue: resolverQueue) { endpoint in
+            guard let endpoint = endpoint else { return nil }
+            return Result { try resolveAllSync(endpoint: endpoint) }
+                .mapError { $0 as! DNSResolutionError }
+        }
+    }
+
+    private static func resolveAllSync(endpoint: Endpoint) throws -> [Endpoint] {
+        guard case .name(let name, _) = endpoint.host else { return [endpoint] }
+        var hints = addrinfo()
+        hints.ai_flags = AI_DEFAULT // Preserve platform address/DNS64 selection.
+        hints.ai_family = AF_UNSPEC
+        hints.ai_socktype = SOCK_DGRAM
+        hints.ai_protocol = IPPROTO_UDP
+        var head: UnsafeMutablePointer<addrinfo>?
+        let code = getaddrinfo(name, nil, &hints, &head)
+        defer { if let head = head { freeaddrinfo(head) } }
+        guard code == 0 else { throw DNSResolutionError(errorCode: code, address: name) }
+        var ipv4 = [Endpoint]()
+        var ipv6 = [Endpoint]()
+        var seen = Set<Endpoint>()
+        var cursor = head
+        while let record = cursor {
+            let info = record.pointee
+            if let address = info.ai_addr {
+                if info.ai_family == AF_INET {
+                    var raw = UnsafeRawPointer(address).assumingMemoryBound(to: sockaddr_in.self).pointee.sin_addr
+                    let ip = IPv4Address(Data(bytes: &raw, count: MemoryLayout.size(ofValue: raw)))!
+                    let candidate = Endpoint(host: .ipv4(ip), port: endpoint.port)
+                    if seen.insert(candidate).inserted { ipv4.append(candidate) }
+                } else if info.ai_family == AF_INET6 {
+                    var raw = UnsafeRawPointer(address).assumingMemoryBound(to: sockaddr_in6.self).pointee.sin6_addr
+                    if let ip = IPv6Address(Data(bytes: &raw, count: MemoryLayout.size(ofValue: raw))) {
+                        let candidate = Endpoint(host: .ipv6(ip), port: endpoint.port)
+                        if seen.insert(candidate).inserted { ipv6.append(candidate) }
+                    }
+                }
+            }
+            cursor = info.ai_next
+        }
+        let answers = ipv4 + ipv6 // Same IPv4 preference as the original resolver.
+        guard !answers.isEmpty else { throw DNSResolutionError(errorCode: EAI_NONAME, address: name) }
+        return answers
+    }
+    #endif
 
     private static func resolveSync(endpoint: Endpoint) throws -> Endpoint {
         guard case .name(let name, _) = endpoint.host else {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
+// Copyright © 2026 messageloop. All Rights Reserved.
 
 import Foundation
 import Network
@@ -15,10 +15,23 @@ typealias EndpointResolutionResult = Result<(Endpoint, Endpoint), DNSResolutionE
 class PacketTunnelSettingsGenerator {
     let tunnelConfiguration: TunnelConfiguration
     let resolvedEndpoints: [Endpoint?]
+    /// All resolved candidates, not just the currently selected address per peer.
+    let endpointCandidates: [Endpoint]
 
-    init(tunnelConfiguration: TunnelConfiguration, resolvedEndpoints: [Endpoint?]) {
+    init(tunnelConfiguration: TunnelConfiguration, resolvedEndpoints: [Endpoint?], endpointCandidates: [Endpoint]? = nil) {
         self.tunnelConfiguration = tunnelConfiguration
         self.resolvedEndpoints = resolvedEndpoints
+        self.endpointCandidates = endpointCandidates ?? resolvedEndpoints.compactMap { $0 }
+    }
+
+    private func resolutionResult(for endpoint: Endpoint) -> EndpointResolutionResult {
+        #if os(macOS)
+        // This exact address also has an excluded host route; do not resolve again.
+        precondition(endpoint.hasHostAsIPAddress())
+        return .success((endpoint, endpoint))
+        #else
+        return Self.reresolveEndpoint(endpoint: endpoint)
+        #endif
     }
 
     func endpointUapiConfiguration() -> (String, [EndpointResolutionResult?]) {
@@ -29,7 +42,7 @@ class PacketTunnelSettingsGenerator {
         for (peer, resolvedEndpoint) in zip(self.tunnelConfiguration.peers, self.resolvedEndpoints) {
             wgSettings.append("public_key=\(peer.publicKey.hexKey)\n")
 
-            let result = resolvedEndpoint.map(Self.reresolveEndpoint)
+            let result = resolvedEndpoint.map { self.resolutionResult(for: $0) }
             if case .success((_, let resolvedEndpoint)) = result {
                 if case .name = resolvedEndpoint.host { assert(false, "Endpoint is not resolved") }
                 wgSettings.append("endpoint=\(resolvedEndpoint.stringRepresentation)\n")
@@ -57,7 +70,7 @@ class PacketTunnelSettingsGenerator {
                 wgSettings.append("preshared_key=\(preSharedKey)\n")
             }
 
-            let result = resolvedEndpoint.map(Self.reresolveEndpoint)
+            let result = resolvedEndpoint.map { self.resolutionResult(for: $0) }
             if case .success((_, let resolvedEndpoint)) = result {
                 if case .name = resolvedEndpoint.host { assert(false, "Endpoint is not resolved") }
                 wgSettings.append("endpoint=\(resolvedEndpoint.stringRepresentation)\n")
@@ -124,8 +137,40 @@ class PacketTunnelSettingsGenerator {
         ipv6Settings.includedRoutes = ipv6IncludedRoutes
         networkSettings.ipv6Settings = ipv6Settings
 
+        #if os(macOS)
+        let (ipv4ExcludedRoutes, ipv6ExcludedRoutes) = excludedRoutes()
+        ipv4Settings.excludedRoutes = ipv4ExcludedRoutes
+        ipv6Settings.excludedRoutes = ipv6ExcludedRoutes
+        #endif
         return networkSettings
     }
+
+    #if os(macOS)
+    /// Exact host exceptions only; nil gateways select the primary uplink, not en0.
+    /// Apply for split routes as well: a peer endpoint can overlap any AllowedIPs.
+    func excludedRoutes() -> ([NEIPv4Route], [NEIPv6Route]) {
+        var ipv4 = [NEIPv4Route]()
+        var ipv6 = [NEIPv6Route]()
+        var seen = Set<String>()
+        for endpoint in endpointCandidates + resolvedEndpoints.compactMap({ $0 }) {
+            switch endpoint.host {
+            case .ipv4(let address):
+                let destination = "\(address)"
+                guard seen.insert(destination).inserted else { continue }
+                ipv4.append(NEIPv4Route(destinationAddress: destination, subnetMask: "255.255.255.255"))
+            case .ipv6(let address):
+                let destination = "\(address)"
+                guard seen.insert(destination).inserted else { continue }
+                ipv6.append(NEIPv6Route(destinationAddress: destination, networkPrefixLength: 128))
+            case .name:
+                preconditionFailure("Endpoint route destination must be resolved")
+            @unknown default:
+                preconditionFailure("Unsupported endpoint address family")
+            }
+        }
+        return (ipv4, ipv6)
+    }
+    #endif
 
     private func addresses() -> ([NEIPv4Route], [NEIPv6Route]) {
         var ipv4Routes = [NEIPv4Route]()

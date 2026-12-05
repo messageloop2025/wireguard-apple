@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		A1B2C3D4E5F60708090A0B0D /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60708090A0B0C /* main.swift */; };
 		FF5A1B2C0000000000000002 /* SystemExtensionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF5A1B2C0000000000000001 /* SystemExtensionManager.swift */; };
+		FF5A1B2D0000000000000002 /* RuntimeConfigurationPoller.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF5A1B2D0000000000000001 /* RuntimeConfigurationPoller.swift */; };
 		58233BCF2591F842002060A8 /* NotificationToken.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58233BCE2591F842002060A8 /* NotificationToken.swift */; };
 		58233BD02591F842002060A8 /* NotificationToken.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58233BCE2591F842002060A8 /* NotificationToken.swift */; };
 		585B105A2577E293004F691E /* InterfaceConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 585B10462577E293004F691E /* InterfaceConfiguration.swift */; };
@@ -286,6 +287,7 @@
 /* Begin PBXFileReference section */
 		A1B2C3D4E5F60708090A0B0C /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		FF5A1B2C0000000000000001 /* SystemExtensionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemExtensionManager.swift; sourceTree = "<group>"; };
+		FF5A1B2D0000000000000001 /* RuntimeConfigurationPoller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuntimeConfigurationPoller.swift; sourceTree = "<group>"; };
 		58233BCE2591F842002060A8 /* NotificationToken.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationToken.swift; sourceTree = "<group>"; };
 		585B10462577E293004F691E /* InterfaceConfiguration.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = InterfaceConfiguration.swift; sourceTree = "<group>"; };
 		585B10472577E293004F691E /* PeerConfiguration.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PeerConfiguration.swift; sourceTree = "<group>"; };
@@ -660,6 +662,7 @@
 				6FB1017821C57DE600766195 /* MockTunnels.swift */,
 				6F7F7E5E21C7D74B00527607 /* TunnelErrors.swift */,
 				FF5A1B2C0000000000000001 /* SystemExtensionManager.swift */,
+				FF5A1B2D0000000000000001 /* RuntimeConfigurationPoller.swift */,
 			);
 			path = Tunnel;
 			sourceTree = "<group>";
@@ -1371,6 +1374,7 @@
 				585B10682577E294004F691E /* TunnelConfiguration.swift in Sources */,
 				6FB1BD6021D2607A00A991BF /* AppDelegate.swift in Sources */,
 				FF5A1B2C0000000000000002 /* SystemExtensionManager.swift in Sources */,
+				FF5A1B2D0000000000000002 /* RuntimeConfigurationPoller.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
