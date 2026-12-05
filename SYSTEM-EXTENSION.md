@@ -44,7 +44,8 @@
    Developer ID profile 的 Network Extension 授权值是
    `packet-tunnel-provider-systemextension`，因此两个 target 的 entitlements 都必须写这个值，
    否则签名会报 “Provisioning profile doesn't include the ... entitlement”。
-4. 系统要求：**macOS 12 及以上**（工程 deployment target 为 12.0）。
+4. 系统要求：**macOS 14 及以上**。`packet-tunnel-provider-systemextension` 这个授权值自 macOS 14 起才被系统识别；
+   工程 deployment target 仍写着 12.0，仅作源码构建参考。若确实要支持 12/13，需把两个 entitlements 改回 `packet-tunnel-provider`（见第五节）。
 
 ## 三、构建与分发
 
