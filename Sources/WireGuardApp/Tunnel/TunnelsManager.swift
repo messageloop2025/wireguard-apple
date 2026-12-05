@@ -686,7 +686,29 @@ class TunnelContainer: NSObject {
             isAttemptingActivation = true
             let activationAttemptId = UUID().uuidString
             self.activationAttemptId = activationAttemptId
+            #if os(macOS)
+            guard let session = tunnelProvider.connection as? NETunnelProviderSession else {
+                throw NSError(domain: "WireGuard.StartActivation", code: 1,
+                              userInfo: [NSLocalizedDescriptionKey: "The tunnel provider session is unavailable."])
+            }
+            // Read the current protocol directly, not the UI's cached configuration.
+            // The root system extension cannot open this user's login-keychain reference.
+            guard let proto = tunnelProvider.protocolConfiguration as? NETunnelProviderProtocol,
+                  let configuration = proto.asTunnelConfiguration(called: name) else {
+                wg_log(.error, staticMessage: "startActivation: fresh configuration read failed")
+                throw NSError(domain: "WireGuard.StartActivation", code: 2,
+                              userInfo: [NSLocalizedDescriptionKey: "Unable to read the saved tunnel configuration in the current user context."])
+            }
+            wg_log(.info, staticMessage: "startActivation: fresh configuration read succeeded; passing start options")
+            // Do not log these options: WgQuickConfig contains private and preshared keys.
+            // This does not change providerConfiguration or the persisted keychain format.
+            try session.startTunnel(options: [
+                "activationAttemptId": activationAttemptId as NSString,
+                "WgQuickConfig": configuration.asWgQuickConfig() as NSString
+            ])
+            #else
             try (tunnelProvider.connection as? NETunnelProviderSession)?.startTunnel(options: ["activationAttemptId": activationAttemptId])
+            #endif
             wg_log(.debug, staticMessage: "startActivation: Success")
             activationDelegate?.tunnelActivationAttemptSucceeded(tunnel: self)
         } catch let error {

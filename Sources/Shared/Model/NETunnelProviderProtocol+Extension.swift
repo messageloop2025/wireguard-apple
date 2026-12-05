@@ -47,6 +47,26 @@ extension NETunnelProviderProtocol {
         return nil
     }
 
+    #if os(macOS)
+    /// App-initiated system-extension starts can carry an ephemeral configuration.
+    /// A supplied but invalid value must fail closed, never use an older saved config.
+    func asTunnelConfiguration(fromStartOptions options: [String: NSObject]?) -> TunnelConfiguration? {
+        if let value = options?["WgQuickConfig"] {
+            wg_log(.info, staticMessage: "config source=start-options")
+            guard let config = value as? String,
+                  let parsed = try? TunnelConfiguration(fromWgQuickConfig: config) else {
+                // Parse errors may contain fragments of configuration; never log them.
+                wg_log(.error, staticMessage: "config parse=failure (start-options)")
+                return nil
+            }
+            wg_log(.info, staticMessage: "config parse=success (start-options)")
+            return parsed
+        }
+        // Compatibility only: OS/on-demand starts have no app-supplied configuration.
+        wg_log(.info, staticMessage: "config source=saved-protocol (no start-options configuration)")
+        return asTunnelConfiguration()
+    }
+    #endif
     func destroyConfigurationReference() {
         guard let ref = passwordReference else { return }
         Keychain.deleteReference(called: ref)

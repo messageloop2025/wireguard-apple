@@ -21,16 +21,28 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
 
         wg_log(.info, message: "Starting tunnel from the " + (activationAttemptId == nil ? "OS directly, rather than the app" : "app"))
 
-        guard let tunnelProviderProtocol = self.protocolConfiguration as? NETunnelProviderProtocol,
-              let tunnelConfiguration = tunnelProviderProtocol.asTunnelConfiguration() else {
+        guard let tunnelProviderProtocol = self.protocolConfiguration as? NETunnelProviderProtocol else {
+            errorNotifier.notify(PacketTunnelProviderError.savedProtocolConfigurationIsInvalid)
+            completionHandler(PacketTunnelProviderError.savedProtocolConfigurationIsInvalid)
+            return
+        }
+        #if os(macOS)
+        let resolvedConfiguration = tunnelProviderProtocol.asTunnelConfiguration(fromStartOptions: options)
+        #else
+        let resolvedConfiguration = tunnelProviderProtocol.asTunnelConfiguration()
+        #endif
+        guard let tunnelConfiguration = resolvedConfiguration else {
+            wg_log(.error, staticMessage: "config resolution=failure; adapter not started")
             errorNotifier.notify(PacketTunnelProviderError.savedProtocolConfigurationIsInvalid)
             completionHandler(PacketTunnelProviderError.savedProtocolConfigurationIsInvalid)
             return
         }
 
-        // Start the tunnel
+        // Start the tunnel. Never log the configuration or start-options dictionary.
+        wg_log(.info, staticMessage: "adapter start=begin")
         adapter.start(tunnelConfiguration: tunnelConfiguration) { adapterError in
             guard let adapterError = adapterError else {
+                wg_log(.info, staticMessage: "adapter start=success")
                 let interfaceName = self.adapter.interfaceName ?? "unknown"
 
                 wg_log(.info, message: "Tunnel interface is \(interfaceName)")
@@ -39,6 +51,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
                 return
             }
 
+            wg_log(.error, staticMessage: "adapter start=failure")
             switch adapterError {
             case .cannotLocateTunnelFileDescriptor:
                 wg_log(.error, staticMessage: "Starting tunnel failed: could not determine file descriptor")
