@@ -10,7 +10,7 @@
 |---|---|
 | 仓库 | <https://github.com/messageloop2025/wireguard-apple> |
 | 下载（Releases） | <https://github.com/messageloop2025/wireguard-apple/releases/latest> |
-| 开发分支 | `feature/macos-system-extension` |
+| 默认分支 | `feature/macos-system-extension`（含 macOS 系统扩展改造） |
 | Bundle ID | 主 App `com.xinantiantu.wireguard`，系统扩展 `com.xinantiantu.wireguard.network-extension` |
 | 许可证 | MIT（Copyright © 2026 messageloop，保留上游 WireGuard LLC 声明） |
 
