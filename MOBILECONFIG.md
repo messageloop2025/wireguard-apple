@@ -3,6 +3,10 @@
 WireGuard configurations can be installed using Configuration Profiles
 through .mobileconfig files.
 
+> 本仓库分发版（Developer ID，macOS）的 bundle id 是 `com.xinantiantu.wireguard`，
+> 系统扩展为 `com.xinantiantu.wireguard.network-extension`；下面的示例按此填写 `VPNSubType`。
+> 如果用的是上游 App Store 版，macOS 为 `com.wireguard.macos`，iOS 为 `com.wireguard.ios`。
+
 ### Top-level payload entries
 
 A .mobileconfig file is a plist file in XML format. The top-level XML item is a top-level payload dictionary (dict). This payload dictionary should contain the following keys:
@@ -70,8 +74,10 @@ keys:
 
   - `VPNSubType` (string): Should be set as the bundle identifier of the WireGuard app.
 
-     - iOS: `com.wireguard.ios`
-     - macOS: `com.wireguard.macos`
+     - 本仓库分发版（macOS）：`com.xinantiantu.wireguard`
+     - 上游默认值：iOS `com.wireguard.ios`，macOS `com.wireguard.macos`
+
+     `VPNSubType` 必须与实际安装的 App 的 bundle id 完全一致，否则 profile 里的隧道不会出现在 App 中。
 
   - `VendorConfig` (dict): Should be a dictionary with the following key:
 
@@ -106,7 +112,7 @@ Here's an example WireGuard configuration payload dictionary:
     <key>VPNType</key>
     <string>VPN</string>
     <key>VPNSubType</key>
-    <string>com.wireguard.ios</string>
+    <string>com.xinantiantu.wireguard</string>
     <key>VendorConfig</key>
     <dict>
         <key>WgQuickConfig</key>
