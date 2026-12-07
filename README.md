@@ -23,8 +23,10 @@
    **系统设置 → 通用 → 登录项与扩展 → 网络扩展**，把 WireGuard 打开。
 4. 导入或新建隧道配置，点连接。
 
-**系统要求：macOS 14 或更高。** 系统扩展使用 `packet-tunnel-provider-systemextension` 授权值，
-该值自 macOS 14 起被系统识别（工程 deployment target 仍保留 12.0，供源码构建参考）。
+**系统要求：macOS 12 或更高**（工程 deployment target = 12.0）。
+本包以 system extension 形式分发 packet tunnel provider，使用授权值 `packet-tunnel-provider-systemextension`。
+按 Apple 官方 TN3134（Network Extension provider deployment），macOS 上该形式的最低系统版本为 **10.15**，且不限于 App Store（Developer ID 签名即可）。
+目前已实测环境为 macOS 27.0.1 / Xcode 27.2（arm64）；macOS 13.x / 12.x 尚未真机验证，仅按官方最低版本与 deployment target 推断可用。
 
 > ⚠️ 本版与 App Store 版 bundle id 相同，**两者不能共存**，安装前请先卸载旧版。
 
