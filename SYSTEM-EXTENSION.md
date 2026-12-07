@@ -44,8 +44,10 @@
    Developer ID profile 的 Network Extension 授权值是
    `packet-tunnel-provider-systemextension`，因此两个 target 的 entitlements 都必须写这个值，
    否则签名会报 “Provisioning profile doesn't include the ... entitlement”。
-4. 系统要求：**macOS 14 及以上**。`packet-tunnel-provider-systemextension` 这个授权值自 macOS 14 起才被系统识别；
-   工程 deployment target 仍写着 12.0，仅作源码构建参考。若确实要支持 12/13，需把两个 entitlements 改回 `packet-tunnel-provider`（见第五节）。
+4. 系统要求：**macOS 12 及以上**（工程 deployment target = 12.0）。按 Apple 官方 TN3134，
+   macOS 上 system extension 形式的 packet tunnel provider 最低系统版本为 **10.15**，
+   `packet-tunnel-provider-systemextension` 正是该形式在 Developer ID 签名下使用的授权值。
+   **不需要**为兼容 12/13 改回 `packet-tunnel-provider`（那是 App Store app extension 形式的值）。
 
 ## 三、构建与分发
 
@@ -100,9 +102,9 @@ systemextensionsctl list | grep -i wireguard
 
 ## 五、注意事项
 
-- **系统版本**：`packet-tunnel-provider-systemextension` 这个 entitlement 值是 macOS 14 起才被识别的。
-  若必须支持 macOS 12/13，请把两个 entitlements 的值改回 `packet-tunnel-provider`，
-  并在开发者后台按旧方式配置 Network Extensions capability（此时建议把 deployment target 提到 14.0）。
+- **系统版本**：Apple TN3134 给出 macOS system extension 形式 packet tunnel 的最低版本为 10.15，
+  且不受 App Store 限制（Developer ID + profile 即可）。本仓库 deployment target = 12.0，故实际最低 macOS 12。
+  实测环境为 macOS 27.0.1 / Xcode 27.2；macOS 12.x / 13.x 尚未真机验证。
 - **不能与 App Store 版共存**：两者 bundle id 相同，会互相顶掉。先卸载旧版。
 - **系统扩展必须正确签名**：未签名 / ad-hoc 签名的扩展无法加载。本机调试可执行
   `systemextensionsctl developer on` 开启开发者模式（仍建议用开发证书签名）。
